@@ -41,6 +41,17 @@ internal class CompilerTests
     }
 
     [Test]
+    public void GeneratesReadOnlySequenceOverloads()
+    {
+        string result = new Nsd1Emitter(new EmitterOptions()).Emit("Order", "#version 1.0; #namespace Test; message Order { int Id; }");
+
+        StringAssert.Contains("public static Order Deserialize(ReadOnlySequence<byte> buffer)", result);
+        StringAssert.Contains("public static Order Deserialize(ReadOnlySequence<byte> buffer, int start, int length)", result);
+        StringAssert.Contains("public int Unpack(ReadOnlySequence<byte> buffer)", result);
+        StringAssert.Contains("public int Unpack(ReadOnlySequence<byte> buffer, int start, int length)", result);
+    }
+
+    [Test]
     public void GeneratesNullableEnableDirective()
     {
         Nsd nsd = SyntaxTests.ParseNsdContent(LexerTests.VALID_NSD);

@@ -101,6 +101,11 @@ Once you have `.nsd` files, you need to generate the code to reference, read, an
 
 This will generate `.cs` source code files in the specified output directory which can be added to a C# project to be compiled.
 
+## Reading a sequence
+Generated messages accept `System.Buffers.ReadOnlySequence<byte>` in both `Deserialize` and `Unpack`. For example, given a sequence named `buffer`, `Person.Deserialize(buffer)` returns a new person, while `person.Unpack(buffer)` updates an existing person and returns the number of bytes read.
+
+Use `buffer.Slice(...)` or the `(buffer, start, length)` overloads to pass just the message. Single-segment input is read directly. For multiple segments, the decoder copies the selected bytes into a temporary pooled buffer before decoding. The selected length must fit in an `int`.
+
 ## Source Generator
 C# projects that don't commit generated source can reference the `Needlefish.Generators` package and let the compiler generate the types instead of running `nsdc` as a build step.
 

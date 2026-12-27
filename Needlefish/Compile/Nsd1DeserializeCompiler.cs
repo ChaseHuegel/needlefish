@@ -14,32 +14,16 @@ internal class Nsd1DeserializeCompiler : INsdTypeCompiler
     return value;
 }";
 
-    private const string DeserializeSpanTemplate =
-@"public static $type Deserialize(Span<byte> buffer)
+    private const string DeserializeBufferTemplate =
+@"public static $type Deserialize($bufferType<byte> buffer)
 {
     $type value = new $type();
     value.Unpack(buffer);
     return value;
 }";
 
-    private const string DeserializeSpanOverloadTemplate =
-@"public static $type Deserialize(Span<byte> buffer, int start, int length)
-{
-    $type value = new $type();
-    value.Unpack(buffer, start, length);
-    return value;
-}";
-
-    private const string DeserializeReadOnlySpanTemplate =
-@"public static $type Deserialize(ReadOnlySpan<byte> buffer)
-{
-    $type value = new $type();
-    value.Unpack(buffer);
-    return value;
-}";
-
-    private const string DeserializeReadOnlySpanOverloadTemplate =
-@"public static $type Deserialize(ReadOnlySpan<byte> buffer, int start, int length)
+    private const string DeserializeBufferOverloadTemplate =
+@"public static $type Deserialize($bufferType<byte> buffer, int start, int length)
 {
     $type value = new $type();
     value.Unpack(buffer, start, length);
@@ -104,6 +88,49 @@ internal class Nsd1DeserializeCompiler : INsdTypeCompiler
     }
 
     return UnpackSpan(buffer.Slice(start, length));
+}";
+
+    private const string UnpackReadOnlySequenceTemplate =
+@"public int Unpack(ReadOnlySequence<byte> buffer)
+{
+    if (buffer.IsEmpty || buffer.IsSingleSegment)
+    {
+        return UnpackSpan(buffer.First.Span);
+    }
+
+    if (buffer.Length > int.MaxValue)
+    {
+        throw new InvalidDataException(""Malformed input: sequence is too long."");
+    }
+
+    int length = (int)buffer.Length;
+    byte[] rented = ArrayPool<byte>.Shared.Rent(length);
+    try
+    {
+        Span<byte> span = rented.AsSpan(0, length);
+        buffer.CopyTo(span);
+        return UnpackSpan(span);
+    }
+    finally
+    {
+        ArrayPool<byte>.Shared.Return(rented);
+    }
+}";
+
+    private const string UnpackReadOnlySequenceOverloadTemplate =
+@"public int Unpack(ReadOnlySequence<byte> buffer, int start, int length)
+{
+    if (buffer.IsEmpty || length == 0)
+    {
+        return 0;
+    }
+
+    if (start < 0 || length < 0 || length > buffer.Length - start)
+    {
+        throw new InvalidDataException(""Malformed input: start and length exceed the buffer."");
+    }
+
+    return Unpack(buffer.Slice(start, length));
 }";
 
     private const string UnpackSpanCoreTemplate =
@@ -260,14 +287,15 @@ offset += 4;";
         StringBuilder builder = new();
         builder.AppendLine(DeserializeTemplate);
         builder.AppendLine();
-        builder.AppendLine(DeserializeSpanTemplate);
-        builder.AppendLine();
-        builder.AppendLine(DeserializeSpanOverloadTemplate);
-        builder.AppendLine();
-        builder.AppendLine(DeserializeReadOnlySpanTemplate);
-        builder.AppendLine();
-        builder.AppendLine(DeserializeReadOnlySpanOverloadTemplate);
-        builder.AppendLine();
+
+        foreach (string bufferType in new[] { "Span", "ReadOnlySpan", "ReadOnlySequence" })
+        {
+            builder.AppendLine(DeserializeBufferTemplate.Replace("$bufferType", bufferType));
+            builder.AppendLine();
+            builder.AppendLine(DeserializeBufferOverloadTemplate.Replace("$bufferType", bufferType));
+            builder.AppendLine();
+        }
+
         builder.AppendLine(UnpackArrayTemplate);
         builder.AppendLine();
         builder.AppendLine(UnpackSpanTemplate);
@@ -277,6 +305,10 @@ offset += 4;";
         builder.AppendLine(UnpackReadOnlySpanTemplate);
         builder.AppendLine();
         builder.AppendLine(UnpackReadOnlySpanOverloadTemplate);
+        builder.AppendLine();
+        builder.AppendLine(UnpackReadOnlySequenceTemplate);
+        builder.AppendLine();
+        builder.AppendLine(UnpackReadOnlySequenceOverloadTemplate);
         builder.AppendLine();
         builder.AppendLine(UnpackSpanCoreTemplate);
         builder.AppendLine();
