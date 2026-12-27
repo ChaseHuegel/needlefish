@@ -8,6 +8,7 @@
 #pragma warning disable CS0219 // Variable is assigned but its value is never used
 #pragma warning disable CS8602 // Dereference of a possibly null reference.
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.IO;
 
@@ -1070,6 +1071,20 @@ namespace Lexer.Tests
             return value;
         }
         
+        public static TestMessage Deserialize(ReadOnlySequence<byte> buffer)
+        {
+            TestMessage value = new TestMessage();
+            value.Unpack(buffer);
+            return value;
+        }
+
+        public static TestMessage Deserialize(ReadOnlySequence<byte> buffer, int start, int length)
+        {
+            TestMessage value = new TestMessage();
+            value.Unpack(buffer, start, length);
+            return value;
+        }
+
         public unsafe int Unpack(byte[] buffer, int start, int length)
         {
             if (buffer.Length == 0 || length == 0)
@@ -1125,6 +1140,47 @@ namespace Lexer.Tests
             return UnpackSpan(buffer.Slice(start, length));
         }
         
+        public int Unpack(ReadOnlySequence<byte> buffer)
+        {
+            if (buffer.IsEmpty || buffer.IsSingleSegment)
+            {
+                return UnpackSpan(buffer.First.Span);
+            }
+
+            if (buffer.Length > int.MaxValue)
+            {
+                throw new InvalidDataException("Malformed input: sequence is too long.");
+            }
+
+            int length = (int)buffer.Length;
+            byte[] rented = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                Span<byte> span = rented.AsSpan(0, length);
+                buffer.CopyTo(span);
+                return UnpackSpan(span);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+
+        public int Unpack(ReadOnlySequence<byte> buffer, int start, int length)
+        {
+            if (buffer.IsEmpty || length == 0)
+            {
+                return 0;
+            }
+
+            if (start < 0 || length < 0 || length > buffer.Length - start)
+            {
+                throw new InvalidDataException("Malformed input: start and length exceed the buffer.");
+            }
+
+            return Unpack(buffer.Slice(start, length));
+        }
+
         private unsafe int UnpackSpan(ReadOnlySpan<byte> buffer)
         {
             if (buffer.Length == 0)
@@ -2456,6 +2512,20 @@ namespace Lexer.Tests
             return value;
         }
         
+        public static Submessage Deserialize(ReadOnlySequence<byte> buffer)
+        {
+            Submessage value = new Submessage();
+            value.Unpack(buffer);
+            return value;
+        }
+
+        public static Submessage Deserialize(ReadOnlySequence<byte> buffer, int start, int length)
+        {
+            Submessage value = new Submessage();
+            value.Unpack(buffer, start, length);
+            return value;
+        }
+
         public unsafe int Unpack(byte[] buffer, int start, int length)
         {
             if (buffer.Length == 0 || length == 0)
@@ -2511,6 +2581,47 @@ namespace Lexer.Tests
             return UnpackSpan(buffer.Slice(start, length));
         }
         
+        public int Unpack(ReadOnlySequence<byte> buffer)
+        {
+            if (buffer.IsEmpty || buffer.IsSingleSegment)
+            {
+                return UnpackSpan(buffer.First.Span);
+            }
+
+            if (buffer.Length > int.MaxValue)
+            {
+                throw new InvalidDataException("Malformed input: sequence is too long.");
+            }
+
+            int length = (int)buffer.Length;
+            byte[] rented = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                Span<byte> span = rented.AsSpan(0, length);
+                buffer.CopyTo(span);
+                return UnpackSpan(span);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+
+        public int Unpack(ReadOnlySequence<byte> buffer, int start, int length)
+        {
+            if (buffer.IsEmpty || length == 0)
+            {
+                return 0;
+            }
+
+            if (start < 0 || length < 0 || length > buffer.Length - start)
+            {
+                throw new InvalidDataException("Malformed input: start and length exceed the buffer.");
+            }
+
+            return Unpack(buffer.Slice(start, length));
+        }
+
         private unsafe int UnpackSpan(ReadOnlySpan<byte> buffer)
         {
             if (buffer.Length == 0)

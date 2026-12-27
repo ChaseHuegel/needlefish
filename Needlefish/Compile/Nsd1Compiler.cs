@@ -13,6 +13,7 @@ internal class Nsd1Compiler(in CompilerOptions compilerOptions) : INsdCompiler
         "#pragma warning disable CS0219 // Variable is assigned but its value is never used",
         "#pragma warning disable CS8602 // Dereference of a possibly null reference.",
         "using System;",
+        "using System.Buffers;",
         "using System.Buffers.Binary;",
         "using System.IO;",
     ];
